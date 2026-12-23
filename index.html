@@ -228,6 +228,21 @@
       line-height: 1;
     }
 
+    /* Full-screen interactive Easter egg overlay (works pre-click AND post-click) */
+    #eggSandboxFrame {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      border: none;
+      background: transparent;
+      z-index: 50;
+      display: none;
+    }
+    #eggSandboxFrame.show {
+      display: block;
+    }
+
     .hidden { display: none !important; }
 
     @keyframes popIn {
@@ -245,7 +260,10 @@
     <div class="bubble b5"></div>
   </div>
 
-  <!-- Easter Egg (only appears when dropped from admin) -->
+  <!-- Full-screen interactive Easter Egg layer -->
+  <iframe id="eggSandboxFrame" title="Surprise" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"></iframe>
+
+  <!-- Easter Egg banner (only appears when dropped from admin) -->
   <div id="easterEggBox" role="status" aria-live="polite">
     <span id="eggEmoji">✨</span>
     <img id="eggImg" alt="" />
@@ -518,10 +536,37 @@
       return base;
     }
 
-    /* ---- Easter Egg Display ---- */
+    /* ---- Easter Egg Display (works on BOTH pre-click and post-click screens) ---- */
+    let activeEggIdShown = '';
     function renderEasterEgg(egg) {
       const box = document.getElementById('easterEggBox');
-      if (!egg) { box.classList.remove('show'); return; }
+      const frame = document.getElementById('eggSandboxFrame');
+
+      if (!egg) {
+        activeEggIdShown = '';
+        box.classList.remove('show');
+        frame.classList.remove('show');
+        frame.removeAttribute('srcdoc');
+        return;
+      }
+
+      if (egg.id && egg.id === activeEggIdShown) return;
+      activeEggIdShown = egg.id || 'live';
+
+      // Full-screen interactive Gemini/Nano Banana Easter egg
+      if (egg.customCode && String(egg.customCode).trim()) {
+        box.classList.remove('show');
+        frame.srcdoc = egg.customCode;
+        frame.classList.add('show');
+        if (egg.confetti && typeof confetti === 'function') {
+          confetti({ particleCount: 90, spread: 70, origin: { y: 0.35 } });
+        }
+        return;
+      }
+
+      // Simple floating banner / image Easter egg
+      frame.classList.remove('show');
+      frame.removeAttribute('srcdoc');
       document.getElementById('eggTitle').textContent = egg.title || '';
       document.getElementById('eggMsg').textContent = egg.message || '';
       const emojiEl = document.getElementById('eggEmoji');
@@ -544,6 +589,23 @@
     document.getElementById('eggClose').addEventListener('click', () => {
       document.getElementById('easterEggBox').classList.remove('show');
     });
+
+    window.addEventListener('message', (ev) => {
+      if (ev && ev.data && ev.data.type === 'CLOSE_EGG') {
+        const frame = document.getElementById('eggSandboxFrame');
+        frame.classList.remove('show');
+        frame.removeAttribute('srcdoc');
+      }
+    });
+
+    // Live poll every 15s so post-click locked users also see newly dropped eggs immediately
+    setInterval(async () => {
+      if (!isConfigured()) return;
+      try {
+        const res = await callApi({ action: 'getActiveEgg' });
+        if (res && res.ok) renderEasterEgg(res.activeEgg || null);
+      } catch (e) {}
+    }, 15000);
 
     /* ---- Render Locked Result View ---- */
     function showResult(claim, bgHex) {
