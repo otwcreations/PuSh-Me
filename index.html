@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pick Me</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <style>
+    :root {
+      --bg: #45B66E;
+      --btn: #8B5CF6;
+      --btn-ink: #FFFFFF;
+      --bg-ink: #FFFFFF;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow-x: hidden;
+      font-family: 'Fredoka', ui-rounded, 'SF Pro Rounded', 'Nunito', system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--bg-ink);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      transition: background-color 0.65s cubic-bezier(0.22, 1, 0.36, 1), color 0.4s ease;
+      padding: 24px;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Subtle bubbly background blobs */
+    .bubbles {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+    }
+    .bubble {
+      position: absolute;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.14);
+      animation: drift 14s ease-in-out infinite;
+    }
+    .bubble.b1 { width: 180px; height: 180px; top: -40px; left: -30px; animation-delay: 0s; }
+    .bubble.b2 { width: 110px; height: 110px; bottom: 10%; left: 8%; animation-delay: -3s; }
+    .bubble.b3 { width: 220px; height: 220px; bottom: -70px; right: -40px; animation-delay: -6s; }
+    .bubble.b4 { width: 76px; height: 76px; top: 18%; right: 14%; animation-delay: -9s; }
+    .bubble.b5 { width: 130px; height: 130px; top: 55%; right: 6%; animation-delay: -5s; background: rgba(255, 255, 255, 0.09); }
+
+    @keyframes drift {
+      0%, 100% { transform: translateY(0) scale(1); }
+      50% { transform: translateY(-22px) scale(1.06); }
+    }
+
+    main {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      width: 100%;
+      max-width: 480px;
+    }
+
+    /* Bubbly Pick Me button */
+    #pickBtn {
+      appearance: none;
+      border: 6px solid rgba(255, 255, 255, 0.78);
+      background-color: var(--btn);
+      color: var(--btn-ink);
+      font-family: inherit;
+      font-size: clamp(1.85rem, 5vw, 2.65rem);
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      padding: clamp(26px, 5vw, 34px) clamp(48px, 10vw, 72px);
+      border-radius: 9999px;
+      cursor: pointer;
+      box-shadow:
+        0 14px 0 rgba(0, 0, 0, 0.16),
+        0 26px 46px rgba(0, 0, 0, 0.22),
+        inset 0 6px 0 rgba(255, 255, 255, 0.28);
+      transition:
+        transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1),
+        box-shadow 0.18s cubic-bezier(0.34, 1.56, 0.64, 1),
+        background-color 0.5s ease,
+        color 0.35s ease;
+      animation: popIn 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    #pickBtn:hover:not(:disabled) {
+      transform: translateY(-6px) scale(1.045);
+      box-shadow:
+        0 20px 0 rgba(0, 0, 0, 0.15),
+        0 32px 54px rgba(0, 0, 0, 0.25),
+        inset 0 6px 0 rgba(255, 255, 255, 0.35);
+    }
+
+    #pickBtn:active:not(:disabled) {
+      transform: translateY(8px) scale(0.96);
+      box-shadow:
+        0 4px 0 rgba(0, 0, 0, 0.18),
+        0 10px 20px rgba(0, 0, 0, 0.2),
+        inset 0 4px 0 rgba(255, 255, 255, 0.22);
+    }
+
+    #pickBtn:disabled {
+      cursor: wait;
+      opacity: 0.86;
+    }
+
+    /* Count number underneath */
+    #countDisplay {
+      margin-top: 32px;
+      font-size: clamp(2rem, 6vw, 2.75rem);
+      font-weight: 700;
+      line-height: 1;
+      text-shadow: 0 3px 12px rgba(0, 0, 0, 0.16);
+      animation: popIn 0.65s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    /* Post-click locked card */
+    .result-card {
+      background: rgba(255, 255, 255, 0.94);
+      color: #1F2937;
+      border-radius: 36px;
+      padding: clamp(28px, 6vw, 44px) clamp(24px, 6vw, 44px);
+      width: 100%;
+      max-width: 400px;
+      box-shadow:
+        0 16px 0 rgba(0, 0, 0, 0.08),
+        0 28px 60px rgba(0, 0, 0, 0.22);
+      border: 5px solid rgba(255, 255, 255, 0.95);
+      animation: popIn 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .result-line {
+      font-size: clamp(1.35rem, 4.2vw, 1.75rem);
+      font-weight: 600;
+      line-height: 1.35;
+      color: #1F2937;
+      margin-bottom: 10px;
+      word-break: break-word;
+    }
+
+    .result-line strong {
+      font-weight: 700;
+      color: #111827;
+    }
+
+    .color-box {
+      margin-top: 22px;
+      width: 100%;
+      height: clamp(128px, 28vw, 168px);
+      border-radius: 26px;
+      border: 6px solid #FFFFFF;
+      box-shadow:
+        0 10px 26px rgba(0, 0, 0, 0.14),
+        inset 0 4px 12px rgba(255, 255, 255, 0.24);
+      transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .color-box:hover {
+      transform: scale(1.025) rotate(-1deg);
+    }
+
+    /* Easter egg floating pill */
+    #easterEggBox {
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 40;
+      background: rgba(255, 255, 255, 0.96);
+      color: #1F2937;
+      border-radius: 26px;
+      padding: 12px 20px;
+      max-width: min(92vw, 380px);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+      border: 3px solid rgba(255, 255, 255, 1);
+      display: none;
+      align-items: center;
+      gap: 12px;
+      animation: popIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+      text-align: left;
+    }
+
+    #easterEggBox.show { display: flex; }
+
+    #eggImg {
+      width: 56px;
+      height: 56px;
+      object-fit: cover;
+      border-radius: 16px;
+      flex-shrink: 0;
+      display: none;
+    }
+
+    #eggEmoji {
+      font-size: 2rem;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
+    .egg-text-title { font-weight: 700; font-size: 1rem; color: #111827; }
+    .egg-text-msg { font-weight: 500; font-size: 0.88rem; color: #4B5563; margin-top: 2px; }
+
+    #eggClose {
+      background: transparent;
+      border: none;
+      color: #9CA3AF;
+      font-size: 1.25rem;
+      cursor: pointer;
+      padding: 4px;
+      margin-left: auto;
+      line-height: 1;
+    }
+
+    .hidden { display: none !important; }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.84) translateY(14px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+  </style>
+</head>
+<body>
+  <div class="bubbles" aria-hidden="true">
+    <div class="bubble b1"></div>
+    <div class="bubble b2"></div>
+    <div class="bubble b3"></div>
+    <div class="bubble b4"></div>
+    <div class="bubble b5"></div>
+  </div>
+
+  <!-- Easter Egg (only appears when dropped from admin) -->
+  <div id="easterEggBox" role="status" aria-live="polite">
+    <span id="eggEmoji">✨</span>
+    <img id="eggImg" alt="" />
+    <div>
+      <div class="egg-text-title" id="eggTitle"></div>
+      <div class="egg-text-msg" id="eggMsg"></div>
+    </div>
+    <button id="eggClose" aria-label="Close">×</button>
+  </div>
+
+  <main>
+    <!-- Pre-click view -->
+    <section id="playView">
+      <button id="pickBtn" type="button">Pick Me</button>
+      <div id="countDisplay">0</div>
+    </section>
+
+    <!-- Post-click / locked view -->
+    <section id="resultView" class="result-card hidden" aria-live="polite">
+      <div class="result-line">Your Number : <strong id="resNumber">1</strong></div>
+      <div class="result-line">Your Color : <strong id="resColorName"></strong></div>
+      <div class="color-box" id="resColorBox"></div>
+    </section>
+  </main>
+
+  <script>
+    // Paste your deployed Google Apps Script Web App URL here:
+    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw3n9M5INJ2hsfKh1UZl9QYLL8P-aF9tA_GmoCW1d2F61UmhwzlxlX3vfQNY1eK59QdrQ/exec';
+
+    const STORAGE_KEY = '_pm_entry_v1';
+    const TOKEN_KEY = '_pm_tok_v1';
+    const IDB_NAME = '_pm_vault';
+    const IDB_STORE = 'rec';
+
+    const playView = document.getElementById('playView');
+    const resultView = document.getElementById('resultView');
+    const pickBtn = document.getElementById('pickBtn');
+    const countDisplay = document.getElementById('countDisplay');
+    const resNumber = document.getElementById('resNumber');
+    const resColorName = document.getElementById('resColorName');
+    const resColorBox = document.getElementById('resColorBox');
+
+    let currentBg = '#45B66E';
+    let currentBtn = '#8B5CF6';
+    let cachedGeo = null;
+    let cachedFingerprint = '';
+    let cachedToken = '';
+    const pageLoadMs = performance.now();
+    const visitSessionKey = '_pm_visited_s';
+
+    /* ---- Contrast helper so text stays crisp on ANY random hex ---- */
+    function getReadableInk(hex) {
+      const c = String(hex || '#888888').replace('#', '');
+      const r = parseInt(c.substr(0, 2), 16) || 0;
+      const g = parseInt(c.substr(2, 2), 16) || 0;
+      const b = parseInt(c.substr(4, 2), 16) || 0;
+      const yiq = (r * 299 + g * 587 + b * 114) / 1000;
+      return yiq >= 158 ? '#1F2937' : '#FFFFFF';
+    }
+
+    function applyColors(bgHex, btnHex) {
+      if (bgHex) currentBg = bgHex;
+      if (btnHex) currentBtn = btnHex;
+      document.documentElement.style.setProperty('--bg', currentBg);
+      document.documentElement.style.setProperty('--btn', currentBtn);
+      document.documentElement.style.setProperty('--bg-ink', getReadableInk(currentBg));
+      document.documentElement.style.setProperty('--btn-ink', getReadableInk(currentBtn));
+    }
+
+    /* ---- Multi-layer persistence (survives cookie wipes & single-store clears) ---- */
+    function readCookie(name) {
+      try {
+        const match = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+        return match ? decodeURIComponent(match[1]) : null;
+      } catch (e) { return null; }
+    }
+
+    function writeCookie(name, value) {
+      try {
+        document.cookie = name + '=' + encodeURIComponent(value) + '; max-age=315360000; path=/; SameSite=Lax';
+      } catch (e) {}
+    }
+
+    function openIDB() {
+      return new Promise((resolve) => {
+        try {
+          if (!window.indexedDB) return resolve(null);
+          const req = indexedDB.open(IDB_NAME, 1);
+          req.onupgradeneeded = (e) => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => resolve(null);
+        } catch (e) { resolve(null); }
+      });
+    }
+
+    async function idbGet(key) {
+      const db = await openIDB();
+      if (!db) return null;
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction(IDB_STORE, 'readonly');
+          const req = tx.objectStore(IDB_STORE).get(key);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        } catch (e) { resolve(null); }
+      });
+    }
+
+    async function idbSet(key, val) {
+      const db = await openIDB();
+      if (!db) return;
+      try {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put(val, key);
+      } catch (e) {}
+    }
+
+    async function getOrCreateToken() {
+      let tok = null;
+      try { tok = localStorage.getItem(TOKEN_KEY); } catch (e) {}
+      if (!tok) { try { tok = sessionStorage.getItem(TOKEN_KEY); } catch (e) {} }
+      if (!tok) tok = readCookie(TOKEN_KEY);
+      if (!tok) tok = await idbGet(TOKEN_KEY);
+      if (!tok) {
+        tok = (window.crypto && crypto.randomUUID)
+          ? crypto.randomUUID()
+          : 't_' + Math.random().toString(36).slice(2) + '_' + Date.now();
+      }
+      // Mirror to every storage layer
+      try { localStorage.setItem(TOKEN_KEY, tok); } catch (e) {}
+      try { sessionStorage.setItem(TOKEN_KEY, tok); } catch (e) {}
+      writeCookie(TOKEN_KEY, tok);
+      await idbSet(TOKEN_KEY, tok);
+      return tok;
+    }
+
+    async function saveClaimEverywhere(claim) {
+      const serialized = JSON.stringify(claim);
+      try { localStorage.setItem(STORAGE_KEY, serialized); } catch (e) {}
+      try { sessionStorage.setItem(STORAGE_KEY, serialized); } catch (e) {}
+      writeCookie(STORAGE_KEY, serialized);
+      await idbSet(STORAGE_KEY, serialized);
+    }
+
+    async function loadLocalClaim() {
+      let raw = null;
+      try { raw = localStorage.getItem(STORAGE_KEY); } catch (e) {}
+      if (!raw) { try { raw = sessionStorage.getItem(STORAGE_KEY); } catch (e) {} }
+      if (!raw) raw = readCookie(STORAGE_KEY);
+      if (!raw) raw = await idbGet(STORAGE_KEY);
+      if (!raw) return null;
+      try {
+        const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        if (parsed && parsed.number && parsed.colorName) {
+          // Re-heal any wiped layer automatically
+          await saveClaimEverywhere(parsed);
+          return parsed;
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    async function clearLocalClaim() {
+      try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+      try { sessionStorage.removeItem(STORAGE_KEY); } catch (e) {}
+      try { document.cookie = STORAGE_KEY + '=; max-age=0; path=/'; } catch (e) {}
+      const db = await openIDB();
+      if (db) {
+        try {
+          db.transaction(IDB_STORE, 'readwrite').objectStore(IDB_STORE).delete(STORAGE_KEY);
+        } catch (e) {}
+      }
+    }
+
+    /* ---- Device Fingerprint (SHA-256 of Canvas + WebGL + Hardware + TZ) ---- */
+    async function computeFingerprint() {
+      const parts = [];
+      try {
+        const c = document.createElement('canvas');
+        c.width = 240; c.height = 60;
+        const ctx = c.getContext('2d');
+        ctx.textBaseline = 'top';
+        ctx.font = '16px Arial';
+        ctx.fillStyle = '#f60';
+        ctx.fillRect(100, 1, 62, 20);
+        ctx.fillStyle = '#069';
+        ctx.fillText('PickMe!✨2026', 2, 15);
+        parts.push(c.toDataURL());
+      } catch (e) { parts.push('no-canvas'); }
+
+      try {
+        const gl = document.createElement('canvas').getContext('webgl');
+        if (gl) {
+          const ext = gl.getExtension('WEBGL_debug_renderer_info');
+          if (ext) {
+            parts.push(gl.getParameter(ext.UNMASKED_VENDOR_WEBGL));
+            parts.push(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL));
+          }
+        }
+      } catch (e) {}
+
+      parts.push(screen.width + 'x' + screen.height + 'x' + screen.colorDepth + '@' + (window.devicePixelRatio || 1));
+      parts.push(Intl.DateTimeFormat().resolvedOptions().timeZone || '');
+      parts.push(navigator.language || '');
+      parts.push((navigator.languages || []).join(','));
+      parts.push(navigator.platform || '');
+      parts.push(String(navigator.hardwareConcurrency || ''));
+      parts.push(String(navigator.deviceMemory || ''));
+
+      const raw = parts.join('|');
+      try {
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
+        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+      } catch (e) {
+        let h = 0;
+        for (let i = 0; i < raw.length; i++) h = ((h << 5) - h + raw.charCodeAt(i)) | 0;
+        return 'fb_' + Math.abs(h).toString(16);
+      }
+    }
+
+    /* ---- Rough IP Geolocation ---- */
+    async function fetchGeo() {
+      const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+      const base = {
+        ip: 'unknown', country: 'Unknown', countryCode: 'XX',
+        region: '', city: '', lat: '', lng: '', isp: '',
+        ipTz: '', browserTz: browserTz, userAgent: navigator.userAgent || ''
+      };
+      try {
+        const r = await fetch('https://ipwho.is/', { cache: 'no-store' });
+        if (r.ok) {
+          const d = await r.json();
+          if (d && d.success !== false) {
+            return Object.assign(base, {
+              ip: d.ip || 'unknown',
+              country: d.country || 'Unknown',
+              countryCode: d.country_code || 'XX',
+              region: d.region || '',
+              city: d.city || '',
+              lat: d.latitude ?? '',
+              lng: d.longitude ?? '',
+              isp: (d.connection && (d.connection.isp || d.connection.org)) || '',
+              ipTz: (d.timezone && d.timezone.id) || ''
+            });
+          }
+        }
+      } catch (e) {}
+      try {
+        const r2 = await fetch('https://ipapi.co/json/', { cache: 'no-store' });
+        if (r2.ok) {
+          const d = await r2.json();
+          if (d && !d.error) {
+            return Object.assign(base, {
+              ip: d.ip || 'unknown',
+              country: d.country_name || 'Unknown',
+              countryCode: d.country_code || 'XX',
+              region: d.region || '',
+              city: d.city || '',
+              lat: d.latitude ?? '',
+              lng: d.longitude ?? '',
+              isp: d.org || '',
+              ipTz: d.timezone || ''
+            });
+          }
+        }
+      } catch (e) {}
+      return base;
+    }
+
+    /* ---- Easter Egg Display ---- */
+    function renderEasterEgg(egg) {
+      const box = document.getElementById('easterEggBox');
+      if (!egg) { box.classList.remove('show'); return; }
+      document.getElementById('eggTitle').textContent = egg.title || '';
+      document.getElementById('eggMsg').textContent = egg.message || '';
+      const emojiEl = document.getElementById('eggEmoji');
+      const imgEl = document.getElementById('eggImg');
+      if (egg.imageUrl) {
+        imgEl.src = egg.imageUrl;
+        imgEl.style.display = 'block';
+        emojiEl.style.display = 'none';
+      } else {
+        emojiEl.textContent = egg.emoji || '✨';
+        emojiEl.style.display = 'block';
+        imgEl.style.display = 'none';
+      }
+      box.classList.add('show');
+      if (egg.confetti && typeof confetti === 'function') {
+        confetti({ particleCount: 90, spread: 70, origin: { y: 0.3 } });
+      }
+    }
+
+    document.getElementById('eggClose').addEventListener('click', () => {
+      document.getElementById('easterEggBox').classList.remove('show');
+    });
+
+    /* ---- Render Locked Result View ---- */
+    function showResult(claim, bgHex) {
+      if (bgHex) applyColors(bgHex, currentBtn);
+      resNumber.textContent = String(claim.number);
+      resColorName.textContent = String(claim.colorName);
+      resColorBox.style.backgroundColor = claim.colorHex;
+      playView.classList.add('hidden');
+      resultView.classList.remove('hidden');
+    }
+
+    /* ---- Backend calls ---- */
+    function isConfigured() {
+      return APPS_SCRIPT_URL && APPS_SCRIPT_URL.startsWith('https://');
+    }
+
+    async function callApi(payload) {
+      const res = await fetch(APPS_SCRIPT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      return res.json();
+    }
+
+    async function init() {
+      cachedToken = await getOrCreateToken();
+      cachedFingerprint = await computeFingerprint();
+      cachedGeo = await fetchGeo();
+
+      // Immediate local lock check (prevents flicker)
+      const localClaim = await loadLocalClaim();
+      if (localClaim) {
+        showResult(localClaim, localClaim.bgHex || currentBg);
+      }
+
+      if (!isConfigured()) return;
+
+      let isVisit = false;
+      try {
+        if (!sessionStorage.getItem(visitSessionKey)) {
+          isVisit = true;
+          sessionStorage.setItem(visitSessionKey, '1');
+        }
+      } catch (e) {}
+
+      try {
+        const data = await callApi({
+          action: 'getPublicState',
+          token: cachedToken,
+          fingerprint: cachedFingerprint,
+          ip: cachedGeo.ip,
+          isVisit: isVisit
+        });
+        if (!data || !data.ok) return;
+
+        applyColors(data.bgColor, data.buttonColor);
+        countDisplay.textContent = String(data.count || 0);
+        if (data.activeEgg) renderEasterEgg(data.activeEgg);
+
+        if (data.alreadyClaimed && data.claim) {
+          const toSave = Object.assign({}, data.claim, { bgHex: data.bgColor });
+          await saveClaimEverywhere(toSave);
+          showResult(toSave, data.bgColor);
+        } else if (localClaim && Number(data.count) === 0) {
+          // Admin reset the game to 0 — clear stale local lock!
+          await clearLocalClaim();
+          resultView.classList.add('hidden');
+          playView.classList.remove('hidden');
+        }
+      } catch (e) {
+        // Keep current friendly state if offline temporarily
+      }
+    }
+
+    pickBtn.addEventListener('click', async () => {
+      pickBtn.disabled = true;
+      pickBtn.textContent = '...';
+
+      if (!cachedGeo) cachedGeo = await fetchGeo();
+      if (!cachedFingerprint) cachedFingerprint = await computeFingerprint();
+      if (!cachedToken) cachedToken = await getOrCreateToken();
+
+      if (!isConfigured()) {
+        pickBtn.disabled = false;
+        pickBtn.textContent = 'Pick Me';
+        return;
+      }
+
+      const urlRef = new URLSearchParams(window.location.search).get('ref') || '';
+      const timeToClickMs = Math.max(0, Math.round(performance.now() - pageLoadMs));
+      try {
+        const data = await callApi(Object.assign({
+          action: 'claim',
+          token: cachedToken,
+          fingerprint: cachedFingerprint,
+          browserLang: navigator.language || '',
+          tzOffsetMin: new Date().getTimezoneOffset(),
+          timeToClickMs: timeToClickMs,
+          source: urlRef,
+          referrer: document.referrer || ''
+        }, cachedGeo));
+
+        if (data && data.ok && data.claim) {
+          const nextBg = data.bgColor || currentBg;
+          const claimObj = Object.assign({}, data.claim, { bgHex: nextBg });
+          await saveClaimEverywhere(claimObj);
+          applyColors(nextBg, data.buttonColor || currentBtn);
+          if (typeof confetti === 'function' && !data.alreadyClaimed) {
+            confetti({ particleCount: 70, spread: 65, origin: { y: 0.55 } });
+          }
+          showResult(claimObj, nextBg);
+          if (data.activeEgg) renderEasterEgg(data.activeEgg);
+        } else {
+          pickBtn.disabled = false;
+          pickBtn.textContent = 'Pick Me';
+        }
+      } catch (e) {
+        pickBtn.disabled = false;
+        pickBtn.textContent = 'Pick Me';
+      }
+    });
+
+    init();
+  </script>
+</body>
+</html>
