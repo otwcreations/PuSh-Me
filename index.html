@@ -261,7 +261,7 @@
   </div>
 
   <!-- Full-screen interactive Easter Egg layer -->
-  <iframe id="eggSandboxFrame" title="Surprise" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"></iframe>
+  <iframe id="eggSandboxFrame" title="Surprise" allow="accelerometer; gyroscope" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"></iframe>
 
   <!-- Easter Egg banner (only appears when dropped from admin) -->
   <div id="easterEggBox" role="status" aria-live="polite">
@@ -558,6 +558,7 @@
         box.classList.remove('show');
         frame.srcdoc = egg.customCode;
         frame.classList.add('show');
+        maybeStartPassiveMotion();
         if (egg.confetti && typeof confetti === 'function') {
           confetti({ particleCount: 90, spread: 70, origin: { y: 0.35 } });
         }
@@ -589,6 +590,33 @@
     document.getElementById('eggClose').addEventListener('click', () => {
       document.getElementById('easterEggBox').classList.remove('show');
     });
+
+    /* ---- Mobile Tilt / Shake Forwarding to Easter Egg Iframe ---- */
+    let tiltBound = false;
+    function startTiltForwarding() {
+      if (tiltBound) return;
+      tiltBound = true;
+      window.addEventListener('deviceorientation', (e) => {
+        const frame = document.getElementById('eggSandboxFrame');
+        if (frame.classList.contains('show') && frame.contentWindow) {
+          frame.contentWindow.postMessage({ type: 'TILT', beta: e.beta || 0, gamma: e.gamma || 0, alpha: e.alpha || 0 }, '*');
+        }
+      });
+      window.addEventListener('devicemotion', (e) => {
+        const frame = document.getElementById('eggSandboxFrame');
+        const acc = e.accelerationIncludingGravity || {};
+        if (frame.classList.contains('show') && frame.contentWindow) {
+          frame.contentWindow.postMessage({ type: 'MOTION', ax: acc.x || 0, ay: acc.y || 0, az: acc.z || 0 }, '*');
+        }
+      });
+    }
+
+    function maybeStartPassiveMotion() {
+      // Only use motion sensors when naturally available with ZERO permission prompts
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission !== 'function') {
+        startTiltForwarding();
+      }
+    }
 
     window.addEventListener('message', (ev) => {
       if (ev && ev.data && ev.data.type === 'CLOSE_EGG') {
